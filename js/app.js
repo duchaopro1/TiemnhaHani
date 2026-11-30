@@ -2142,15 +2142,16 @@ function openGroupEdit(ids) {
       </div>
       ${originField('ge', first)}
       <label class="field" id="ge-recv" style="grid-column:1/-1">Ngày nhận hàng<input type="date" name="receivedDate" value="${esc(first.receivedDate || today())}"></label>
-      <div class="vqty" style="grid-column:1/-1">
-        <div class="vqty-head"><span>Phân loại</span><span>Đang có</span><span>Số lượng</span></div>
+      <div class="vqty cost" style="grid-column:1/-1">
+        <div class="vqty-head"><span>Phân loại</span><span>Đang có</span><span>Số lượng</span><span>Giá nhập</span></div>
         ${rows.map((r, i) => `<div class="vqty-row">
           <span class="item">${p ? thumb(r.image, r.name, 'sm') : ''}<b>${esc(r.name)}</b></span>
           <span class="muted">${r.variantId ? vStock(first.itemId, r.variantId) : ''}</span>
           <span class="vqty-in"><input type="number" min="0" step="any" data-gq="${i}" value="${r.qty}" aria-label="Số lượng ${esc(r.name)}"></span>
+          <span class="vqty-in"><input type="number" min="0" step="100" data-gc="${i}" value="${r.slips[0] ? num(r.slips[0].unitCost) : num(first.unitCost)}" aria-label="Giá nhập ${esc(r.name)}"></span>
         </div>`).join('')}
       </div>
-      <label class="field">Giá nhập / đơn vị${costs0.size > 1 ? ' (đang khác nhau)' : ''}<input type="number" min="0" step="100" name="unitCost" value="${costs0.size === 1 ? num(first.unitCost) : ''}" placeholder="Giữ giá từng dòng"></label>
+      <label class="field">Đặt chung một giá cho mọi phân loại <span class="muted small">(tuỳ chọn)</span><input type="number" min="0" step="100" name="unitCost" value="" placeholder="Để trống = giữ giá từng phân loại"></label>
       <label class="field">Phí ship / khác (cả nhóm)<input type="number" min="0" step="1000" name="extraFee" value="${feeNow}"></label>
       <label class="field" style="grid-column:1/-1">Ghi chú<input name="note" value="${esc(first.note || '')}"></label>
       <div class="summary" style="grid-column:1/-1" id="ge-sum"></div>
@@ -2160,15 +2161,15 @@ function openGroupEdit(ids) {
     onMount(m) {
       const form = $('#ge-form', m);
       const qtys = () => $$('[data-gq]', m).map((el) => num(el.value));
+      // each variant's own price; a price typed in the "one price for all" box wins over them
+      const rowPrice = (i) => (form.unitCost.value !== '' ? num(form.unitCost.value) : num($(`[data-gc="${i}"]`, m).value));
       const sync = () => {
         $$('#ge-status button', m).forEach((b) => b.classList.toggle('on', b.dataset.v === st.status));
         $('#ge-recv', m).hidden = st.status !== 'received';
         syncOrigin(m, 'ge', st.status === 'ordered', st.origin);
         const q = qtys();
         const total = q.reduce((a, b) => a + b, 0);
-        const goods = form.unitCost.value === ''
-          ? rows.reduce((n, r, i) => n + q[i] * num(r.slips[0] ? r.slips[0].unitCost : first.unitCost), 0)
-          : total * num(form.unitCost.value);
+        const goods = rows.reduce((n, r, i) => n + q[i] * rowPrice(i), 0);
         const fee = num(form.extraFee.value);
         $('#ge-sum', m).innerHTML = `<div><span>Tổng số lượng</span><b>${total}</b></div><div><span>Thành tiền</span><b>${money(goods + fee)}</b></div><div><span>Vốn / đơn vị</span><b>${money(total ? (goods + fee) / total : 0)}</b></div>`;
       };
@@ -2194,7 +2195,7 @@ function openGroupEdit(ids) {
           const keep = r.slips[0];
           r.slips.slice(1).forEach((x) => drop.push(x.id)); // duplicates of the same variant merge into one
           if (!(q[i] > 0)) { if (keep) drop.push(keep.id); return; }
-          const unitCost = d.unitCost === '' ? num(keep ? keep.unitCost : first.unitCost) : num(d.unitCost);
+          const unitCost = rowPrice(i);
           if (keep) save.push({ ...keep, ...common, ...stageOf(keep), unitCost, qty: q[i], extraFee: fees[i] });
           else save.push({ kind: first.kind, itemId: first.itemId, variantId: r.variantId, batchId: first.batchId, ...common, ...stageOf(first), unitCost, qty: q[i], extraFee: fees[i] });
         });
@@ -2263,6 +2264,8 @@ function openImportForm(existing, preset = {}) {
       $('#imp-status', m).onclick = (e) => { if (e.target.dataset.v) { stt.status = e.target.dataset.v; drawStatus(); } };
       drawStatus();
       wireOrigin(m, 'tw', stt, drawStatus);
+      // a variant's own price when typed, else the common price box
+      const rowCost = (r, common) => (r.cost === '' || r.cost == null ? num(common) : num(r.cost));
       const totalQty = () => (rows.length ? rows.reduce((s, r) => s + num(r.qty), 0) : num(form.qty?.value));
 
       const drawQty = () => {
@@ -2285,17 +2288,19 @@ function openImportForm(existing, preset = {}) {
           </div>`;
           return;
         }
-        area.innerHTML = `<div class="vqty">
-          <div class="vqty-head"><span>Phân loại</span><span>Đang có</span><span>Số lượng nhập</span></div>
+        area.innerHTML = `<div class="vqty cost">
+          <div class="vqty-head"><span>Phân loại</span><span>Đang có</span><span>Số lượng nhập</span><span>Giá nhập</span></div>
           ${rows.map((r, i) => `<div class="vqty-row" data-row="${i}">
             <span class="item">${thumb(r.image, r.isNew ? '+' : r.name, 'sm')}${r.isNew
               ? `<input data-rf="name" value="${esc(r.name)}" placeholder="VD: Màu đỏ" aria-label="Tên phân loại" required>`
               : `<b>${esc(r.name)}</b>`}</span>
             <span class="muted">${r.isNew ? 'mới' : vStock(imp.itemId, r.variantId)}</span>
-            <span class="vqty-in"><input type="number" min="0" data-rf="qty" value="${num(r.qty)}" aria-label="Số lượng ${esc(r.name)}">
+            <span class="vqty-in"><input type="number" min="0" data-rf="qty" value="${num(r.qty)}" aria-label="Số lượng ${esc(r.name)}"></span>
+            <span class="vqty-in"><input type="number" min="0" step="100" data-rf="cost" value="${r.cost ?? ''}" placeholder="giá chung" aria-label="Giá nhập ${esc(r.name)}">
               ${r.isNew ? `<button type="button" class="icon-btn del" data-rm="${i}" title="Bỏ phân loại này">✕</button>` : ''}</span>
           </div>`).join('')}
           <button type="button" class="btn ghost sm" id="add-variant-row">＋ Thêm phân loại mới</button>
+          <p class="small muted" style="margin:0">Mỗi phân loại có thể có giá nhập riêng. Để trống ô giá thì dùng “Giá nhập / đơn vị” ở dưới.</p>
         </div>`;
       };
 
@@ -2303,7 +2308,8 @@ function openImportForm(existing, preset = {}) {
         const d = formData(form);
         $('#new-item-wrap', m).hidden = d.itemId !== '__new';
         const qty = totalQty();
-        const total = qty * num(d.unitCost) + num(d.extraFee);
+        const goods = rows.length ? rows.reduce((n, r) => n + num(r.qty) * rowCost(r, d.unitCost), 0) : qty * num(d.unitCost);
+        const total = goods + num(d.extraFee);
         $('#imp-sum', m).innerHTML = `<div><span>Tổng số lượng</span><b>${qty}</b></div><div><span>Thành tiền</span><b>${money(total)}</b></div><div><span>Vốn / đơn vị</span><b>${money(qty ? total / qty : 0)}</b></div>`;
       };
       const redraw = () => { drawQty(); sync(); };
@@ -2384,7 +2390,7 @@ function openImportForm(existing, preset = {}) {
         if (filled.length) {
           const fees = splitFee(num(d.extraFee), filled.map((r) => r.qty));
           const batchId = uid(); // one order: its lines are received together
-          await store.upsertMany('imports', filled.map((r, i) => ({ ...common, ...stageFields({}, common.transit), batchId, itemId, variantId: r.variantId, qty: num(r.qty), extraFee: fees[i] })));
+          await store.upsertMany('imports', filled.map((r, i) => ({ ...common, ...stageFields({}, common.transit), batchId, itemId, variantId: r.variantId, unitCost: rowCost(r, d.unitCost), qty: num(r.qty), extraFee: fees[i] })));
         } else {
           await store.upsert('imports', { ...common, ...stageFields({}, common.transit), batchId: uid(), itemId, variantId: '', qty: num(d.qty), extraFee: num(d.extraFee) });
         }
