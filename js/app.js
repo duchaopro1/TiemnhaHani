@@ -2808,7 +2808,7 @@ function openProductForm(existing) {
   const p = existing ? structuredClone(existing) : { name: '', sku: '', category: 'her', salePrice: 0, baseCost: 0, defaultPreset: '', lowStock: '', adjust: 0, note: '', image: '', variants: [] };
   p.variants ||= [];
   p.tiers = (p.tiers || []).map((t) => ({ minQty: t.minQty, price: t.price }));
-  const linkedTool = existing ? S.packaging.find((k) => k.linkProduct === p.id) : null; // the packaging tool that stands for this product
+  const linkedTool = existing ? store.state.packaging.find((k) => k.linkProduct === p.id) : null; // the packaging tool that stands for this product
   const imports = existing ? S.imports.filter((i) => i.kind !== 'packaging' && i.itemId === p.id).sort((a, b) => (b.date || '').localeCompare(a.date || '')) : [];
   // A variant with imports or orders can be removed too: its history moves to another variant (or to "no variant")
   // when the form is saved, so cancelling the form changes nothing.
@@ -3000,7 +3000,7 @@ function openProductForm(existing) {
         });
         // the product as a packaging tool: one tool document linked to it keeps the name and the two lists
         const wantTool = d.asPackProduct === 'on' || d.asPackOrder === 'on';
-        const tool = S.packaging.find((k) => k.linkProduct === savedProduct.id);
+        const tool = store.state.packaging.find((k) => k.linkProduct === savedProduct.id);
         if (wantTool) {
           await store.upsert('packaging', { ...(tool || {}), name: d.name.trim(), linkProduct: savedProduct.id, baseCost: 0, adjust: 0, shared: false, forProduct: d.asPackProduct === 'on', forOrder: d.asPackOrder === 'on' });
         } else if (tool) {
@@ -3053,7 +3053,7 @@ function pagePackaging() {
       <td style="white-space:nowrap"><button class="btn ghost sm" data-action="open-linked-product" data-id="${esc(k.linkProduct)}">Mở sản phẩm</button></td></tr>`;
     }
     return `<tr><td>${esc(k.name)}</td><td class="num">${money(costs.packaging[k.id])}</td><td class="num ${st <= lowOf(k) ? 'neg' : ''}"><b>${st}</b> ${stockBadge(st, lowOf(k))}${stock.incoming.packaging[k.id] ? `<br><span class="small muted">đang về +${num(stock.incoming.packaging[k.id])}</span>` : ''}${adj ? `<br><span class="small muted">đã chỉnh ${adj > 0 ? '+' : ''}${adj}</span>` : ''}</td>
-      <td style="white-space:nowrap"><button class="btn ghost sm" data-action="adjust-pack" data-id="${k.id}">Chỉnh tồn</button> <button class="icon-btn" data-action="edit-item" data-kind="packaging" data-id="${k.id}" title="Sửa">✎</button><button class="icon-btn del" data-action="del-pack" data-id="${k.id}" title="Xoá">🗑</button></td></tr>`;
+      <td style="white-space:nowrap"><button class="btn ghost sm" data-action="adjust-pack" data-id="${k.id}">Chỉnh tồn</button> <button class="btn ghost sm" data-action="sell-pack" data-id="${k.id}" title="Cho dụng cụ này hiện thêm ở trang Sản phẩm để bán">＋ Bán như sản phẩm</button> <button class="icon-btn" data-action="edit-item" data-kind="packaging" data-id="${k.id}" title="Sửa">✎</button><button class="icon-btn del" data-action="del-pack" data-id="${k.id}" title="Xoá">🗑</button></td></tr>`;
   };
   /** One list of tools (for products, or for the whole order) with the button to choose which tools are in it. */
   const toolCard = (use, all) => {
@@ -3900,6 +3900,18 @@ document.addEventListener('click', async (e) => {
     case 'new-pack': return openPackForm();
     case 'pick-pack-use': return openPackUseDialog(btn.dataset.use);
     case 'new-shared': return openPackForm(undefined, { shared: true });
+    case 'sell-pack': {
+      const k = pack(id);
+      if (!k || k.linkProduct || k.shared) return;
+      const nImp = S.imports.filter((x) => x.kind === 'packaging' && x.itemId === k.id).length;
+      if (!(await ask(`Cho “${k.name}” hiện thêm ở trang Sản phẩm để bán? App tạo một sản phẩm cùng tên, chuyển ${nImp} phiếu nhập và số tồn (${num(stock.packaging[k.id])}) sang sản phẩm đó. Từ đó chỉ còn một kho: bán ra hay dùng đóng gói đều trừ chung, nhập hàng làm ở trang Sản phẩm. “${k.name}” vẫn nằm trong các ô dụng cụ đóng gói và các đơn cũ giữ nguyên.`, 'Chuyển'))) return;
+      const created = await store.upsert('products', { name: k.name, sku: '', category: 'other', group: '', salePrice: 0, baseCost: num(k.baseCost), adjust: num(k.adjust), lowStock: k.lowStock ?? null, note: '', image: '', variants: [], tiers: [] });
+      const moved = S.imports.filter((x) => x.kind === 'packaging' && x.itemId === k.id).map((x) => ({ ...x, kind: 'product', itemId: created.id }));
+      if (moved.length) await store.upsertMany('imports', moved);
+      await store.upsert('packaging', { ...k, linkProduct: created.id, adjust: 0, baseCost: 0 });
+      toast(`“${k.name}” đã có ở trang Sản phẩm. Đặt giá bán cho nó nhé.`);
+      return openProductForm(created);
+    }
     case 'open-linked-product': { const lp = product(id); return lp ? openProductForm(lp) : undefined; }
     case 'use-pack': return openStockDialog(pack(id), 'used');
     case 'adjust-pack': return openStockDialog(pack(id), 'count');
