@@ -1,7 +1,7 @@
 import { store, initStore, firebaseEnabled, restoreBackup, uid } from './store.js';
 import {
   PLATFORMS, STATUSES, INACTIVE_STATUSES, PACK_SLOTS, WRAP_SLOTS,
-  costTable, lineCost, orderSummary, stockLevels, aggregate, variantKey, splitFee, countByStatus, OPEN_STATUSES, operatingCosts, adjustForCount, completedRevenue, doneDay, staleDoneOrders, resnapshotDone, isFifoProduct, stageQuantities, STAGE_KEYS, orderShortages, TRANSIT_STAGES, TRANSIT_BY_ORIGIN, originOf, withTransit, transitHistory, isCombo, comboParts, isPoolPart, poolKey, parsePick, tierPrice, DEFAULT_LABOR, SHIP_FLAT, shipModeOf, stockState, orderPayment, toCollect, isReceived, allocateShipping, findDuplicateOrders,
+  costTable, lineCost, orderSummary, stockLevels, aggregate, variantKey, splitFee, countByStatus, OPEN_STATUSES, operatingCosts, adjustForCount, completedRevenue, doneDay, staleDoneOrders, resnapshotDone, isFifoProduct, stageQuantities, STAGE_KEYS, orderShortages, TRANSIT_STAGES, TRANSIT_BY_ORIGIN, originOf, withTransit, transitHistory, isCombo, comboParts, isPoolPart, poolKey, parsePick, tierPrice, DEFAULT_LABOR, SHIP_FLAT, shipModeOf, stockState, orderPayment, toCollect, isReceived, allocateShipping, findDuplicateOrders, codeFitsPlatform, nextOrderCode, fixedOrderCode,
 } from './calc.js';
 import { rowsToOrders, listingKey, normalize, mergeShopeeStatus, parseCodes, reviewDelivery } from './shopee.js';
 import { stable, normalizeOrder, getDraft, putDraft, deleteDraft, markDraftClosed, openDraftKeys } from './drafts.js';
@@ -844,6 +844,10 @@ function pageOrders() {
         <button class="btn pink" data-action="new-order">＋ Thêm đơn</button>
       </div>
     </div>
+ ${(() => {
+      const bad = S.orders.filter((o) => !codeFitsPlatform(o.code, o.platform));
+      return bad.length ? `<div class="card" style="margin-bottom:12px;padding:12px 16px;background:var(--st-pending,#fff6e0);display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span>⚠ <b>${bad.length}</b> đơn có mã đơn không khớp nền tảng (VD: ${esc(bad[0].code)} nhưng nền tảng là ${esc(PLATFORMS[bad[0].platform]?.label || bad[0].platform)}).</span><button class="btn sm" data-action="fix-codes">Sửa mã đơn theo nền tảng</button></div>` : '';
+    })()}
     <div class="toolbar">
       <input type="search" id="order-q" placeholder="Tìm mã đơn, khách, sản phẩm…" value="${esc(f.q)}">
       <select id="order-platform"><option value="">Mọi nền tảng</option>${Object.entries(PLATFORMS).map(([k, v]) => `<option value="${k}" ${f.platform === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
@@ -1062,7 +1066,7 @@ function openOrderFormNow(existing, restored) {
         <label class="field">Nền tảng
           <select name="platform">${Object.entries(PLATFORMS).map(([k, v]) => `<option value="${k}" ${o.platform === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
         </label>
-        <label class="field">Mã đơn<input name="code" value="${esc(o.code)}" placeholder="VD: IG-0012"></label>
+        <label class="field">Mã đơn<input name="code" value="${esc(o.code)}" placeholder="${esc(nextOrderCode(S.orders, o.platform) ? `Để trống = ${nextOrderCode(S.orders, o.platform)}` : 'Mã đơn')}"></label>
         <label class="field">Ngày tạo đơn<input type="date" name="date" value="${esc(o.date)}" required></label>
         <label class="field">Ngày bắt đầu giao<input type="date" name="shippedAt" value="${esc(o.shippedAt || '')}"></label>
         <label class="field">Ngày hoàn thành<input type="date" name="doneAt" value="${esc(o.doneAt || '')}"></label>
@@ -1383,6 +1387,14 @@ function openOrderFormNow(existing, restored) {
       };
       form.addEventListener('input', (e) => { if (!e.target.closest('#lines')) drawSummary(); });
       form.addEventListener('change', (e) => {
+        if (e.target.name === 'platform') { // the code follows the platform: IG-… for Instagram, TH-… for Threads
+          const c = form.elements.code;
+          const cur = c.value.trim();
+          const fixed = cur ? fixedOrderCode(S.orders, e.target.value, cur, o.id || '') : cur;
+          if (fixed !== cur) { c.value = fixed; toast(`Mã đơn đổi ${cur} → ${fixed} cho khớp nền tảng`); }
+          const next = nextOrderCode(S.orders, e.target.value);
+          c.placeholder = next ? `Để trống = ${next}` : 'Mã đơn';
+        }
         if (e.target.name === 'status') e.target.className = `st-select st-${e.target.value}`;
         if (!e.target.closest('#lines')) drawSummary();
       });
@@ -1416,9 +1428,12 @@ function openOrderFormNow(existing, restored) {
           if (pick !== 'save') return;
         }
         if (!o.code) {
-          o.code = `${o.platform.slice(0, 2).toUpperCase()}-${Date.now().toString().slice(-6)}`;
-          form.elements.code.value = o.code;
+          o.code = nextOrderCode(S.orders, o.platform) || `${o.platform.slice(0, 2).toUpperCase()}-${Date.now().toString().slice(-6)}`;
+        } else {
+          const fixed = fixedOrderCode(S.orders, o.platform, o.code, o.id || '');
+          if (fixed !== o.code) { toast(`Mã đơn đổi ${o.code} → ${fixed} cho khớp nền tảng ${PLATFORMS[o.platform]?.label || ''}`); o.code = fixed; }
         }
+        form.elements.code.value = o.code;
         if (!existing) o.createdAt ||= Date.now(); // older orders are served first
         o.id ||= uid(); // fixed before the first try, so "Thử lại" can never create a second copy
         errEl.hidden = true;
@@ -3878,6 +3893,20 @@ document.addEventListener('click', async (e) => {
       if (!(await ask(`Tính lại giá vốn của ${done.length} đơn đã hoàn thành theo giá nhập hiện tại? Lợi nhuận các đơn cũ sẽ đổi theo giá vốn trung bình bây giờ.`, 'Tính lại'))) return;
       await store.upsertMany('orders', resnapshotDone(store.state, done, { all: true }), { quiet: true });
       return toast(`Đã chốt lại giá vốn cho ${done.length} đơn`);
+    }
+    case 'fix-codes': {
+      const bad = S.orders.filter((o) => !codeFitsPlatform(o.code, o.platform));
+      if (!bad.length) return;
+      if (!(await ask(`Đổi mã đơn của ${bad.length} đơn cho khớp nền tảng (IG- cho Instagram, TH- cho Threads, giữ số nếu chưa bị trùng)?`, 'Sửa'))) return;
+      let working = S.orders.map((o) => ({ ...o }));
+      const docs = [];
+      for (const o of bad) {
+        const code = fixedOrderCode(working, o.platform, o.code, o.id);
+        working = working.map((x) => (x.id === o.id ? { ...x, code } : x));
+        docs.push({ ...o, code });
+      }
+      await store.upsertMany('orders', docs, { quiet: true });
+      return toast(`Đã sửa mã đơn cho ${docs.length} đơn`);
     }
     case 'check-delivery': return openDeliveryCheck();
     case 'web-orders': return openWebOrders();

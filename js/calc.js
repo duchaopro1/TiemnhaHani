@@ -774,3 +774,34 @@ export function resnapshotDone(state, targets, { all = false } = {}) {
     return applyCostSnapshot(base, () => costs);
   });
 }
+
+/* ---------- order codes: IG-0012 for Instagram, TH-0012 for Threads ---------- */
+export const PLATFORM_PREFIX = { instagram: 'IG', threads: 'TH' };
+const CODE_RE = /^\s*(IG|TH)\s*[-_ ]?\s*(\d+)\s*$/i;
+/** The platform a code like "IG-0012" says it belongs to ('' when it does not look like one of ours). */
+export const platformOfCode = (code) => { const m = String(code || '').match(CODE_RE); return m ? (m[1].toUpperCase() === 'IG' ? 'instagram' : 'threads') : ''; };
+/** Does the code's prefix agree with the platform? Codes that are not IG-/TH- (Shopee's, free text) always do. */
+export const codeFitsPlatform = (code, platform) => { const p = platformOfCode(code); return !p || !PLATFORM_PREFIX[platform] || p === platform; };
+/** Next free number for a platform: IG-0013 after IG-0012 (timestamp-style codes with 6+ digits are ignored). */
+export function nextOrderCode(orders, platform) {
+  const prefix = PLATFORM_PREFIX[platform];
+  if (!prefix) return '';
+  let max = 0;
+  for (const o of orders || []) {
+    const m = String(o.code || '').match(CODE_RE);
+    if (m && m[1].toUpperCase() === prefix && m[2].length <= 5) max = Math.max(max, +m[2]);
+  }
+  return `${prefix}-${String(max + 1).padStart(4, '0')}`;
+}
+/**
+ * The code to keep for an order on `platform`: unchanged when it fits; when it says the other platform ("TH-…" on an
+ * Instagram order) the prefix is swapped keeping the number, or the next free number if that code is taken by another order.
+ */
+export function fixedOrderCode(orders, platform, code, selfId = '') {
+  if (codeFitsPlatform(code, platform)) return code;
+  const prefix = PLATFORM_PREFIX[platform];
+  const num = String(code).match(CODE_RE)[2];
+  const swapped = `${prefix}-${num.padStart(4, '0')}`;
+  const taken = (orders || []).some((o) => o.id !== selfId && String(o.code || '').trim().toUpperCase() === swapped);
+  return taken ? nextOrderCode(orders.filter((o) => o.id !== selfId), platform) : swapped;
+}

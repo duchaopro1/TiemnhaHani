@@ -805,3 +805,29 @@ test('đơn huỷ / trả hàng: không doanh thu, không giá vốn; trả hàn
   assert.deepEqual([can.revenue, can.cost, can.profit], [0, 0, 0]);
   assert.equal(orderSummary(costs, { ...base, status: 'returned', platformFee: 0 }).profit, 0);
 });
+
+import { platformOfCode, codeFitsPlatform, nextOrderCode, fixedOrderCode } from '../js/calc.js';
+test('mã đơn IG-/TH- phải khớp nền tảng', () => {
+  assert.equal(platformOfCode('IG-0012'), 'instagram'); assert.equal(platformOfCode(' th 7 '), 'threads');
+  assert.equal(platformOfCode('261119PG80MM15'), ''); assert.equal(platformOfCode(''), '');
+  assert.equal(codeFitsPlatform('IG-0012', 'instagram'), true);
+  assert.equal(codeFitsPlatform('IG-0012', 'threads'), false);
+  assert.equal(codeFitsPlatform('TH-0003', 'instagram'), false);
+  assert.equal(codeFitsPlatform('261119PG80MM15', 'shopee'), true, 'mã Shopee không bị đụng');
+  assert.equal(codeFitsPlatform('ABC', 'threads'), true, 'mã tự do không bị đụng');
+  assert.equal(codeFitsPlatform('IG-0001', 'shopee'), true, 'chỉ kiểm tra Instagram / Threads');
+});
+test('mã kế tiếp theo nền tảng; bỏ qua mã kiểu dấu thời gian', () => {
+  const orders = [{ code: 'IG-0012' }, { code: 'IG-0003' }, { code: 'TH-0007' }, { code: 'IG-123456' }, { code: 'XYZ' }];
+  assert.equal(nextOrderCode(orders, 'instagram'), 'IG-0013');
+  assert.equal(nextOrderCode(orders, 'threads'), 'TH-0008');
+  assert.equal(nextOrderCode([], 'threads'), 'TH-0001');
+  assert.equal(nextOrderCode(orders, 'shopee'), '');
+});
+test('sửa mã theo nền tảng: đổi tiền tố, giữ số; trùng thì lấy số kế tiếp', () => {
+  const orders = [{ id: 'a', code: 'IG-0012', platform: 'threads' }, { id: 'b', code: 'TH-0012', platform: 'threads' }, { id: 'c', code: 'TH-0030', platform: 'threads' }];
+  assert.equal(fixedOrderCode(orders, 'instagram', 'TH-0005', 'x'), 'IG-0005');
+  assert.equal(fixedOrderCode(orders, 'threads', 'IG-0012', 'a'), 'TH-0031', 'TH-0012 đã có đơn khác dùng');
+  assert.equal(fixedOrderCode(orders, 'threads', 'IG-0040', 'a'), 'TH-0040');
+  assert.equal(fixedOrderCode(orders, 'threads', 'TH-0005', 'x'), 'TH-0005', 'khớp rồi thì giữ nguyên');
+});
