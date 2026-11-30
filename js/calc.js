@@ -117,14 +117,27 @@ export function costTable(state) {
   // The queue: every order that is not cancelled / returned takes its pieces from the batches in the order of the day it was
   // made (the day it is packed), combos by their parts. `before` = how many pieces of the product the orders ahead of it took.
   const running = {};
+  const linkOf = packLinks(state);
   for (const o of (state.orders || []).filter((x) => !INACTIVE_STATUSES.has(x.status)).sort(orderSeq)) {
     const per = {};
     for (const l of o.items || []) for (const part of expandLine(l, combos)) if (part.productId && fifo[part.productId]) per[part.productId] = (per[part.productId] || 0) + num(part.qty);
+    // a product used as a packaging tool is taken from the same batches
+    const useTool = (id, n) => { const pid = linkOf.get(id); if (pid && fifo[pid]) per[pid] = (per[pid] || 0) + n; };
+    for (const slot of WRAP_SLOTS) if (o[slot]) useTool(o[slot], 1);
+    for (const l of o.items || []) for (const slot of PACK_SLOTS) if (l[slot]) useTool(l[slot], packUnits(l));
     for (const [pid, n] of Object.entries(per)) { (fifo[pid].before ||= new Map()).set(o.id, running[pid] || 0); running[pid] = (running[pid] || 0) + n; }
   }
   for (const pid of Object.keys(fifo)) fifo[pid].total = fifo[pid].consumed = running[pid] || 0;
-  return { product, packaging: avg('packaging', state.packaging), shared, combos, fifo, fifoIds };
+  const packaging = avg('packaging', state.packaging);
+  for (const [toolId, pid] of linkOf) packaging[toolId] = num(product[pid]); // a tool that is a product costs what the product costs
+  return { product, packaging, shared, combos, fifo, fifoIds };
 }
+
+/**
+ * A packaging tool can be a product too (a printed photo that is sold and also goes into parcels): the tool has
+ * `linkProduct: productId`; its stock and cost are the product's. Map toolId → productId.
+ */
+export const packLinks = (state) => new Map((state.packaging || []).filter((k) => k.linkProduct).map((k) => [k.id, k.linkProduct]));
 
 /** Order in the queue: the day the order was made, then when it was entered, then its code (numbers compared as numbers). */
 export const orderSeq = (a, b) => (a.date || '').localeCompare(b.date || '')
@@ -323,6 +336,12 @@ export function stockLevels(state) {
     }
   }
   const sharedIds = new Set((state.packaging || []).filter((k) => k.shared).map((k) => k.id));
+  const linkOf = packLinks(state);
+  const usePack = (id, n) => { // packaging used by an order; a tool that is a product takes the product's stock
+    if (!id || sharedIds.has(id)) return;
+    const pid = linkOf.get(id);
+    if (pid) products[pid] = num(products[pid]) - n; else packaging[id] = num(packaging[id]) - n;
+  };
   const combos = comboMap(state.products);
   const unassigned = {}; // pieces sold from a pool of products whose actual product is not picked yet
   for (const k of state.packaging || []) packaging[k.id] = num(k.adjust);
@@ -348,20 +367,17 @@ export function stockLevels(state) {
   }
   for (const order of state.orders || []) {
     if (INACTIVE_STATUSES.has(order.status)) continue;
-    for (const slot of WRAP_SLOTS) {
-      if (order[slot] && !sharedIds.has(order[slot])) packaging[order[slot]] = num(packaging[order[slot]]) - 1;
-    }
+    for (const slot of WRAP_SLOTS) usePack(order[slot], 1);
     for (const line of order.items || []) {
       for (const part of expandLine(line, combos)) {
         if (part.pool) { unassigned[poolKey(part.pool)] = num(unassigned[poolKey(part.pool)]) + num(part.qty); continue; }
         products[part.productId] = num(products[part.productId]) - num(part.qty);
         addVariant(part.productId, part.variantId, -num(part.qty));
       }
-      for (const slot of PACK_SLOTS) {
-        if (line[slot] && !sharedIds.has(line[slot])) packaging[line[slot]] = num(packaging[line[slot]]) - packUnits(line);
-      }
+      for (const slot of PACK_SLOTS) usePack(line[slot], packUnits(line));
     }
   }
+  for (const [toolId, pid] of linkOf) { packaging[toolId] = num(products[pid]); incoming.packaging[toolId] = num(incoming.products[pid]); }
   // A combo can be made as many times as its scarcest part allows.
   for (const p of combos.values()) {
     products[p.id] = Math.min(...comboParts(p).map((c) => {

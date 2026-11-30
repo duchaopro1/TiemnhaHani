@@ -183,3 +183,24 @@ test('snapshot kiểu cũ (trung bình, bình quân di động, xếp theo ngày
   assert.equal(fixed[0].items[0].snap.ord, 1);
   assert.equal(staleDoneOrders(st(fixed, imports)).length, 0);
 });
+
+// ---- sản phẩm vừa bán vừa là dụng cụ đóng gói (packaging.linkProduct)
+import { stockLevels, packLinks } from '../js/calc.js';
+test('dụng cụ đóng gói gắn với sản phẩm: tồn kho trừ vào sản phẩm, giá vốn theo sản phẩm, dùng chung hàng đợi FIFO', () => {
+  const ps = [{ id: 'photo', name: 'Ảnh in' }, { id: 'cup', name: 'Cúp' }];
+  const tool = { id: 'tool', name: 'Ảnh in', linkProduct: 'photo', forProduct: true, forOrder: true };
+  const imports = [imp('photo', 5, 1000, '2026-01-01'), imp('photo', 5, 3000, '2026-01-02'), imp('cup', 10, 20000, '2026-01-01')];
+  // đơn 1 tặng 1 ảnh (pack1) + bán 2 ảnh; đơn 2 tặng ảnh qua ô đóng gói cả đơn
+  const o1 = { id: 'o1', code: 'o1', date: '2026-02-01', status: 'packed', shipPayer: 'customer', shipFee: 0, items: [{ productId: 'cup', qty: 1, price: 50000, pack1: 'tool' }, { productId: 'photo', qty: 2, price: 10000 }] };
+  const o2 = { id: 'o2', code: 'o2', date: '2026-02-02', status: 'packed', shipPayer: 'customer', shipFee: 0, wrap1: 'tool', items: [{ productId: 'cup', qty: 1, price: 50000 }] };
+  const state = { products: ps, packaging: [tool], imports, orders: [o1, o2] };
+  assert.equal(packLinks(state).get('tool'), 'photo');
+  const s = stockLevels(state);
+  assert.equal(s.products.photo, 5 + 5 - 2 - 1 - 1, 'ảnh bán 2 + tặng 1 + tặng 1 = 4 cái');
+  assert.equal(s.packaging.tool, s.products.photo, 'tồn của dụng cụ chính là tồn của sản phẩm');
+  const c = costTable(state);
+  // thứ tự lấy hàng đơn o1: cúp, tặng ảnh (1 cái = 1.000) rồi bán 2 ảnh (1.000 + 1.000); o2 tặng ảnh cái thứ 4 (1.000)
+  assert.equal(c.packaging.tool, c.product.photo, 'giá vốn dụng cụ = giá vốn sản phẩm');
+  assert.equal(c.fifo.photo.total, 4, 'cả bán lẫn tặng đều lấy từ các đợt');
+  assert.equal(c.fifo.photo.before.get('o2'), 3);
+});
