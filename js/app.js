@@ -538,7 +538,7 @@ function pageRevenue() {
     </div>
     <div class="toolbar">
       <button class="btn ghost sm" data-action="resnap-costs" title="Tính lại giá vốn của mọi đơn đã hoàn thành theo giá nhập hiện tại (dùng khi bạn vừa sửa một đợt nhập sai)">↻ Tính lại giá vốn theo giá hiện tại</button>
-      <label class="field inline">Tiền công mỗi sản phẩm <input type="number" min="0" step="1000" id="set-labor" value="${labor}" style="width:110px"> đ</label>
+      <label class="field inline">Tiền công mỗi sản phẩm <input type="number" min="0" step="any" id="set-labor" value="${labor}" style="width:110px"> đ</label>
       <span class="muted small">Lợi nhuận = doanh thu − (giá vốn SP + đóng gói + ship shop chịu + phí sàn). Tiền công = tiền công mỗi sản phẩm × số sản phẩm trong đơn. Lợi nhuận sau công = lợi nhuận − tiền công. <b>Giá vốn của mỗi đơn được chốt lúc đơn hoàn thành</b> (sản phẩm có nhiều loại: giá trung bình các đợt nhập; sản phẩm chỉ một loại: nhập trước bán trước, đợt cũ bán hết rồi mới tới đợt mới), nhập hàng giá khác sau này không làm đổi đơn cũ. Chưa gồm chi phí vận hành (vật tư dùng chung), xem ở Tổng quan.</span>
     </div>
     <div class="card table-wrap rev-wrap">
@@ -1049,7 +1049,7 @@ function openOrderFormNow(existing, restored) {
         </select>` : ''}
       </div>
       <label class="field">SL<input type="number" min="1" data-f="qty" value="${num(l.qty)}"></label>
-      <label class="field">Giá bán / cái<input type="number" min="0" step="1000" data-f="price" value="${num(l.price)}"></label>
+      <label class="field">Giá bán / cái<input type="number" min="0" step="any" data-f="price" value="${num(l.price)}"></label>
       <label class="field">Bộ đóng gói nhanh
         <select data-f="preset">${options(S.presets, '', '— tự chọn —')}</select>
       </label>
@@ -1100,7 +1100,7 @@ function openOrderFormNow(existing, restored) {
           </div>
         </div>
         <div class="form-grid" id="ship-other" style="grid-column:1/-1;padding:0" ${shipModeOf(o, shipFlat()) === 'other' ? '' : 'hidden'}>
-          <label class="field">Số tiền phí ship<input type="number" min="0" step="1000" name="shipFee" value="${num(o.shipFee)}"></label>
+          <label class="field">Số tiền phí ship<input type="number" min="0" step="any" name="shipFee" value="${num(o.shipFee)}"></label>
           <div class="field"><span>Ai trả ship?</span>
             <div class="seg" id="ship-payer">
               <button type="button" data-v="customer" class="${o.shipPayer !== 'shop' ? 'on' : ''}">Khách chịu</button>
@@ -1108,13 +1108,13 @@ function openOrderFormNow(existing, restored) {
             </div>
           </div>
         </div>
-        <label class="field">Giảm giá / voucher shop<input type="number" min="0" step="1000" name="discount" value="${num(o.discount)}"></label>
-        <label class="field" title="Shopee: phí cố định + phí dịch vụ + phí xử lý giao dịch (phí thanh toán). Nhập file Shopee tự cộng đủ ba khoản.">Phí sàn (Shopee: cố định + dịch vụ + xử lý giao dịch)<input type="number" min="0" step="100" name="platformFee" value="${num(o.platformFee)}"></label>
+        <label class="field">Giảm giá / voucher shop<input type="number" min="0" step="any" name="discount" value="${num(o.discount)}"></label>
+        <label class="field" title="Shopee: phí cố định + phí dịch vụ + phí xử lý giao dịch (phí thanh toán). Nhập file Shopee tự cộng đủ ba khoản.">Phí sàn (Shopee: cố định + dịch vụ + xử lý giao dịch)<input type="number" min="0" step="any" name="platformFee" value="${num(o.platformFee)}"></label>
       </div>
       <h3 style="margin:18px 0 8px">Thanh toán của khách</h3>
       <div class="form-grid">
         <label class="field">Khách đã thanh toán / cọc
-          <input type="number" min="0" step="1000" name="paid" value="${o.paid === null || o.paid === undefined || o.paid === '' ? '' : num(o.paid)}" placeholder="Để trống = không theo dõi">
+          <input type="number" min="0" step="any" name="paid" value="${o.paid === null || o.paid === undefined || o.paid === '' ? '' : num(o.paid)}" placeholder="Để trống = không theo dõi">
         </label>
         <div class="field"><span>Nhập nhanh</span>
           <div class="chips" id="pay-quick">
@@ -2020,7 +2020,7 @@ function openParcelForm() {
       <label class="field" id="pc-recv" style="grid-column:1/-1" hidden>Ngày nhận hàng<input type="date" name="receivedDate" value="${today()}"></label>
       <div id="pc-lines" style="grid-column:1/-1"></div>
       <button type="button" class="btn ghost sm" id="pc-add" style="justify-self:start">＋ Thêm mặt hàng</button><span></span>
-      <label class="field">Tổng phí ship cả kiện<input type="number" min="0" step="1000" name="fee" value="0"></label>
+      <label class="field">Tổng phí ship cả kiện<input type="number" min="0" step="any" name="fee" value="0"></label>
       <div class="field"><span>Chia phí ship theo</span><div class="seg" id="pc-mode" style="justify-self:start"><button type="button" data-v="qty">Số lượng</button><button type="button" data-v="value">Giá trị hàng</button></div></div>
       <label class="field" style="grid-column:1/-1">Ghi chú<input name="note" placeholder="VD: gộp kiện nặng"></label>
       <div class="summary" style="grid-column:1/-1" id="pc-sum"></div>
@@ -2036,7 +2036,7 @@ function openParcelForm() {
             <select data-f="ref" aria-label="Mặt hàng">${refOptions(l.ref)}</select>
             ${p && hasVariants(p) ? `<select data-f="variantId" aria-label="Phân loại"><option value="">— phân loại —</option>${p.variants.map((v) => `<option value="${esc(v.id)}" ${v.id === l.variantId ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>` : '<span></span>'}
             <input type="number" min="0" step="any" data-f="qty" value="${num(l.qty)}" aria-label="Số lượng" placeholder="SL">
-            <input type="number" min="0" step="100" data-f="unitCost" value="${num(l.unitCost)}" aria-label="Giá nhập" placeholder="Giá nhập">
+            <input type="number" min="0" step="any" data-f="unitCost" value="${num(l.unitCost)}" aria-label="Giá nhập" placeholder="Giá nhập">
             <button type="button" class="icon-btn del" data-rm="${i}" title="Bỏ dòng">✕</button>
             <span class="small muted parcel-share" data-share="${i}"></span>
           </div>`;
@@ -2148,11 +2148,11 @@ function openGroupEdit(ids) {
           <span class="item">${p ? thumb(r.image, r.name, 'sm') : ''}<b>${esc(r.name)}</b></span>
           <span class="muted">${r.variantId ? vStock(first.itemId, r.variantId) : ''}</span>
           <span class="vqty-in"><input type="number" min="0" step="any" data-gq="${i}" value="${r.qty}" aria-label="Số lượng ${esc(r.name)}"></span>
-          <span class="vqty-in"><input type="number" min="0" step="100" data-gc="${i}" value="${r.slips[0] ? num(r.slips[0].unitCost) : num(first.unitCost)}" aria-label="Giá nhập ${esc(r.name)}"></span>
+          <span class="vqty-in"><input type="number" min="0" step="any" data-gc="${i}" value="${r.slips[0] ? num(r.slips[0].unitCost) : num(first.unitCost)}" aria-label="Giá nhập ${esc(r.name)}"></span>
         </div>`).join('')}
       </div>
-      <label class="field">Đặt chung một giá cho mọi phân loại <span class="muted small">(tuỳ chọn)</span><input type="number" min="0" step="100" name="unitCost" value="" placeholder="Để trống = giữ giá từng phân loại"></label>
-      <label class="field">Phí ship / khác (cả nhóm)<input type="number" min="0" step="1000" name="extraFee" value="${feeNow}"></label>
+      <label class="field">Đặt chung một giá cho mọi phân loại <span class="muted small">(tuỳ chọn)</span><input type="number" min="0" step="any" name="unitCost" value="" placeholder="Để trống = giữ giá từng phân loại"></label>
+      <label class="field">Phí ship / khác (cả nhóm)<input type="number" min="0" step="any" name="extraFee" value="${feeNow}"></label>
       <label class="field" style="grid-column:1/-1">Ghi chú<input name="note" value="${esc(first.note || '')}"></label>
       <div class="summary" style="grid-column:1/-1" id="ge-sum"></div>
       <p class="small muted" style="grid-column:1/-1;margin:0">Phí ship được chia lại theo số lượng. Đặt số lượng 0 để bỏ phân loại đó khỏi nhóm.</p>
@@ -2243,8 +2243,8 @@ function openImportForm(existing, preset = {}) {
       <label class="field" style="grid-column:1/-1">Mặt hàng<select name="itemId" required>${itemOptions(imp.kind, imp.itemId)}</select></label>
       <label class="field" style="grid-column:1/-1" id="new-item-wrap" hidden>Tên mặt hàng mới<input name="newName" placeholder="VD: Cúp pha lê mini"></label>
       <div id="qty-area" style="grid-column:1/-1"></div>
-      <label class="field">Giá nhập / đơn vị<input type="number" min="0" step="100" name="unitCost" value="${num(imp.unitCost)}" required></label>
-      <label class="field">Phí ship / phí khác (cả lô)<input type="number" min="0" step="1000" name="extraFee" value="${num(imp.extraFee)}"></label>
+      <label class="field">Giá nhập / đơn vị<input type="number" min="0" step="any" name="unitCost" value="${num(imp.unitCost)}" required></label>
+      <label class="field">Phí ship / phí khác (cả lô)<input type="number" min="0" step="any" name="extraFee" value="${num(imp.extraFee)}"></label>
       <label class="field">Nhà cung cấp<input name="supplier" value="${esc(imp.supplier)}"></label>
       <label class="field">Ghi chú<input name="note" value="${esc(imp.note)}"></label>
       <div class="summary" style="grid-column:1/-1" id="imp-sum"></div>
@@ -2296,7 +2296,7 @@ function openImportForm(existing, preset = {}) {
               : `<b>${esc(r.name)}</b>`}</span>
             <span class="muted">${r.isNew ? 'mới' : vStock(imp.itemId, r.variantId)}</span>
             <span class="vqty-in"><input type="number" min="0" data-rf="qty" value="${num(r.qty)}" aria-label="Số lượng ${esc(r.name)}"></span>
-            <span class="vqty-in"><input type="number" min="0" step="100" data-rf="cost" value="${r.cost ?? ''}" placeholder="giá chung" aria-label="Giá nhập ${esc(r.name)}">
+            <span class="vqty-in"><input type="number" min="0" step="any" data-rf="cost" value="${r.cost ?? ''}" placeholder="giá chung" aria-label="Giá nhập ${esc(r.name)}">
               ${r.isNew ? `<button type="button" class="icon-btn del" data-rm="${i}" title="Bỏ phân loại này">✕</button>` : ''}</span>
           </div>`).join('')}
           <button type="button" class="btn ghost sm" id="add-variant-row">＋ Thêm phân loại mới</button>
@@ -2567,7 +2567,7 @@ function openComboForm(existing) {
         </div>
         <div class="pform-main">
           <label class="field">Tên combo<input name="name" value="${esc(c.name)}" placeholder="VD: Combo A" required></label>
-          <label class="field">Giá bán cả combo<input type="number" min="0" step="1000" name="salePrice" value="${num(c.salePrice)}"></label>
+          <label class="field">Giá bán cả combo<input type="number" min="0" step="any" name="salePrice" value="${num(c.salePrice)}"></label>
         </div>
       </div>
       <div>
@@ -2837,8 +2837,8 @@ function openProductForm(existing) {
           <label class="field" style="grid-column:1/-1">Danh mục<select name="group" id="p-group"><option value="">— chưa phân danh mục —</option>${categoryList().map((g) => `<option value="${esc(g)}" ${g === (p.group || '') ? 'selected' : ''}>${esc(g)}</option>`).join('')}<option value="__new">＋ Danh mục mới…</option></select></label>
           <label class="field" id="p-group-new" style="grid-column:1/-1" hidden>Tên danh mục mới<input name="groupNew" placeholder="VD: Móc khóa"></label>
           <label class="field" style="grid-column:1/-1">SKU (trùng SKU trên Shopee)<input name="sku" value="${esc(p.sku)}"></label>
-          <label class="field">Giá bán<input type="number" min="0" step="1000" name="salePrice" value="${num(p.salePrice)}" title="Giá chung; mỗi phân loại có thể đặt giá riêng bên dưới"></label>
-          <label class="field">Giá gốc (khi chưa có phiếu nhập)<input type="number" min="0" step="100" name="baseCost" value="${num(p.baseCost)}"></label>
+          <label class="field">Giá bán<input type="number" min="0" step="any" name="salePrice" value="${num(p.salePrice)}" title="Giá chung; mỗi phân loại có thể đặt giá riêng bên dưới"></label>
+          <label class="field">Giá gốc (khi chưa có phiếu nhập)<input type="number" min="0" step="any" name="baseCost" value="${num(p.baseCost)}"></label>
           <label class="field" style="grid-column:1/-1">Bộ đóng gói mặc định<select name="defaultPreset">${options(S.presets, p.defaultPreset, '— không —')}</select></label>
           <label class="field">Cảnh báo khi tồn ≤<input type="number" min="0" name="lowStock" value="${esc(p.lowStock ?? '')}" placeholder="${settings.lowStock}"></label>
           <label class="field" id="adjust-wrap">Điều chỉnh tồn kho (±)<input type="number" name="adjust" value="${num(p.adjust)}" title="Dùng cho hàng hỏng, kiểm kê lệch…"></label>
@@ -2892,7 +2892,7 @@ function openProductForm(existing) {
             <label class="imgpick sm" title="Chọn ảnh cho ${esc(v.name || 'phân loại')}">${thumb(v.image, v.name || '+', 'sm')}<input type="file" accept="image/*" data-vimg="${i}" hidden></label>
             <input data-vf="name" value="${esc(v.name)}" placeholder="VD: Đỏ" aria-label="Tên phân loại" required>
             <input data-vf="sku" value="${esc(v.sku || '')}" placeholder="SKU Shopee" aria-label="SKU">
-            <input type="number" min="0" step="1000" data-vf="price" value="${num(v.price) || ''}" placeholder="${num(form.salePrice.value) || 'giá chung'}" aria-label="Giá bán ${esc(v.name)}">
+            <input type="number" min="0" step="any" data-vf="price" value="${num(v.price) || ''}" placeholder="${num(form.salePrice.value) || 'giá chung'}" aria-label="Giá bán ${esc(v.name)}">
             <b class="vstock">${existing ? vStock(p.id, v.id) : 0}</b>
             <input type="number" data-vf="adjust" value="${num(v.adjust)}" aria-label="Điều chỉnh tồn">
             <button type="button" class="icon-btn del" data-vdel="${i}" title="${used(v.id) ? 'Xoá phân loại (lịch sử nhập/đơn sẽ chuyển sang loại khác)' : 'Xoá phân loại'}">✕</button>
@@ -3013,7 +3013,7 @@ function openProductForm(existing) {
         const base = num(form.salePrice.value);
         $('#tiers', m).innerHTML = p.tiers.length ? `<div class="tier-list">${p.tiers.map((t, i) => `<div class="tier-row" data-t="${i}">
           <span>Từ</span><input type="number" min="2" step="1" data-tf="minQty" value="${t.minQty ?? ''}" placeholder="10" aria-label="Từ bao nhiêu cái">
-          <span>cái, giá</span><input type="number" min="0" step="500" data-tf="price" value="${t.price ?? ''}" placeholder="22000" aria-label="Giá mỗi cái">
+          <span>cái, giá</span><input type="number" min="0" step="any" data-tf="price" value="${t.price ?? ''}" placeholder="22000" aria-label="Giá mỗi cái">
           <span class="small muted">${base && num(t.price) && num(t.price) < base ? `giảm ${money(base - num(t.price))} (${Math.round((1 - num(t.price) / base) * 100)}%)` : ''}</span>
           <button type="button" class="icon-btn del" data-trm="${i}" title="Bỏ mức này">✕</button>
         </div>`).join('')}</div>` : '<p class="small muted" style="margin:0 0 8px">Chưa có. Mọi số lượng đều bán theo giá chung.</p>';
@@ -3210,7 +3210,7 @@ function openPackForm(existing, init = {}) {
     wide: false,
     body: `<form id="pack-form" class="form-grid" style="grid-template-columns:1fr 1fr">
       <label class="field" style="grid-column:1/-1">Tên<input name="name" value="${esc(k.name)}" required placeholder="VD: Hộp carton 10x10"></label>
-      <label class="field">Giá gốc (khi chưa có phiếu nhập)<input type="number" min="0" step="100" name="baseCost" value="${num(k.baseCost)}"></label>
+      <label class="field">Giá gốc (khi chưa có phiếu nhập)<input type="number" min="0" step="any" name="baseCost" value="${num(k.baseCost)}"></label>
       <label class="field">Cảnh báo khi tồn ≤<input type="number" min="0" name="lowStock" value="${esc(k.lowStock ?? '')}" placeholder="${settings.lowStock}"></label>
       <label class="field">Điều chỉnh tồn kho (±)<input type="number" step="any" name="adjust" value="${num(k.adjust)}" title="Số âm = đã dùng hoặc hao, số dương = đếm thấy thêm"></label>
       <div class="field" id="use-wrap" style="grid-column:1/-1"><span>Dùng cho</span>
@@ -3590,10 +3590,10 @@ function pageSettings() {
       <div class="card">
         <h3>Thiết lập</h3>
         <label class="field">Mức cảnh báo tồn kho mặc định<input type="number" min="0" id="set-low" value="${num(settings.lowStock)}"></label>
-        <label class="field" style="margin-top:12px">Phí ship đồng giá (đ)<input type="number" min="0" step="1000" id="set-shipflat" value="${shipFlat()}"></label>
+        <label class="field" style="margin-top:12px">Phí ship đồng giá (đ)<input type="number" min="0" step="any" id="set-shipflat" value="${shipFlat()}"></label>
         <label class="field" style="margin-top:12px">Thuế Shopee tính thêm vào phí sàn (% giá bán)<input type="number" min="0" max="20" step="0.1" id="set-tax" value="${taxRate() * 100}"></label>
         <p class="small muted" style="margin:4px 0 0">Mặc định 1,5% (thuế GTGT 1% + TNCN 0,5% Shopee khấu trừ). Khi nhập file Shopee, thuế = tỉ lệ này × (tiền hàng − giảm giá của shop), cộng vào <b>Phí sàn</b> của đơn (đơn huỷ hoặc chưa có phí thì không tính). Nhập 0 nếu không muốn tính. Nhập lại file để đơn cũ cập nhật.</p>
-        <label class="field" style="margin-top:12px">Phí dịch vụ PiShip của đơn Shopee (đ)<input type="number" min="0" step="100" id="set-piship" value="${pishipFee()}"></label>
+        <label class="field" style="margin-top:12px">Phí dịch vụ PiShip của đơn Shopee (đ)<input type="number" min="0" step="any" id="set-piship" value="${pishipFee()}"></label>
         <div class="form-grid" style="margin-top:8px">
           <label class="field">Áp dụng cho đơn đặt từ ngày<input type="date" id="set-piship-from" value="${esc(pishipFrom())}"></label>
           <label class="field">đến hết ngày<input type="date" id="set-piship-to" value="${esc(pishipTo())}"></label>
