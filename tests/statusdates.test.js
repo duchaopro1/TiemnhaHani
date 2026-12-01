@@ -36,3 +36,19 @@ test('doanh thu theo ngày hoàn thành; đơn cũ rơi về ngày tạo', () =>
   assert.equal(doneDay({ date: '2026-10-30' }), '2026-10-30');
   assert.equal(typeof completedRevenue, 'function');
 });
+
+import { alignOrderDate } from '../js/calc.js';
+test('đơn lên tháng trước, hoàn thành tháng sau: ngày lên đơn chuyển sang mùng 1 tháng hoàn thành, nhớ ngày gốc', () => {
+  const o = { id: 'a', status: 'done', date: '2026-11-29', doneAt: '2026-12-02' };
+  const r = alignOrderDate(o);
+  assert.equal(r.date, '2026-12-01'); assert.equal(r.origDate, '2026-11-29');
+  assert.equal(alignOrderDate(r), r, 'đã chỉnh rồi thì không đổi nữa');
+  assert.equal(alignOrderDate({ ...r, doneAt: '2027-01-03' }).date, '2027-01-01');
+  assert.equal(alignOrderDate({ ...r, doneAt: '2027-01-03' }).origDate, '2026-11-29', 'giữ ngày gốc đầu tiên');
+});
+test('cùng tháng, chưa hoàn thành, chưa có ngày hoàn thành, huỷ / trả hàng: không đổi', () => {
+  for (const o of [{ status: 'done', date: '2026-11-05', doneAt: '2026-11-30' }, { status: 'packed', date: '2026-11-29', doneAt: '2026-12-02' },
+    { status: 'done', date: '2026-11-29' }, { status: 'returned', date: '2026-11-29', doneAt: '2026-12-02' }, { status: 'cancelled', date: '2026-11-29', doneAt: '2026-12-02' }]) {
+    assert.equal(alignOrderDate(o), o);
+  }
+});

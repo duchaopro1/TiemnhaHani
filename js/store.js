@@ -1,6 +1,6 @@
 // Data store: local (this browser only) or Firebase Firestore (shared, realtime).
 import { firebaseConfig, SHOP_ID } from './firebase-config.js';
-import { stampStatusDates, applyCostSnapshot, costTable } from './calc.js';
+import { stampStatusDates, alignOrderDate, applyCostSnapshot, costTable } from './calc.js';
 
 // `shopOrders` = orders customers send from the web shop (Firebase only; stays empty elsewhere).
 export const COLLECTIONS = ['products', 'packaging', 'presets', 'imports', 'orders', 'meta', 'shopOrders'];
@@ -418,7 +418,7 @@ function stampOrders(s) {
       if (!d?.id) return d;
       const prev = s.get('orders', d.id);
       const withTime = prev || d.createdAt ? d : { ...d, createdAt: Date.now() + i };
-      return stampStatusDates(prev, withTime, day());
+      return alignOrderDate(stampStatusDates(prev, withTime, day()));
     });
     let costs = null;
     const getCosts = () => {

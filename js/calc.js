@@ -821,3 +821,15 @@ export function fixedOrderCode(orders, platform, code, selfId = '') {
   const taken = (orders || []).some((o) => o.id !== selfId && String(o.code || '').trim().toUpperCase() === swapped);
   return taken ? nextOrderCode(orders.filter((o) => o.id !== selfId), platform) : swapped;
 }
+
+/**
+ * An order made in one month and completed in a later one counts, on the overview, in the month it was completed:
+ * its order date moves to the 1st of that month (the first date is kept in `origDate`). So Tổng quan (by order date)
+ * and Doanh thu (by completion date) agree. Returns the same object when nothing changes.
+ */
+export function alignOrderDate(order) {
+  if (!order || order.status !== 'done' || !order.doneAt || !order.date) return order;
+  const doneMonth = String(order.doneAt).slice(0, 7);
+  if (String(order.date).slice(0, 7) >= doneMonth) return order;
+  return { ...order, origDate: order.origDate || order.date, date: `${doneMonth}-01` };
+}

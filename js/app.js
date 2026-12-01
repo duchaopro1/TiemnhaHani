@@ -1,7 +1,7 @@
 import { store, initStore, firebaseEnabled, restoreBackup, uid } from './store.js';
 import {
   PLATFORMS, STATUSES, INACTIVE_STATUSES, PACK_SLOTS, WRAP_SLOTS,
-  costTable, lineCost, orderSummary, stockLevels, aggregate, variantKey, splitFee, countByStatus, OPEN_STATUSES, operatingCosts, adjustForCount, completedRevenue, doneDay, staleDoneOrders, resnapshotDone, isFifoProduct, stageQuantities, STAGE_KEYS, orderShortages, TRANSIT_STAGES, TRANSIT_BY_ORIGIN, originOf, withTransit, transitHistory, isCombo, comboParts, isPoolPart, poolKey, parsePick, tierPrice, DEFAULT_LABOR, SHIP_FLAT, shipModeOf, stockState, orderPayment, toCollect, isReceived, allocateShipping, findDuplicateOrders, codeFitsPlatform, nextOrderCode, fixedOrderCode, packLinks,
+  costTable, lineCost, orderSummary, stockLevels, aggregate, variantKey, splitFee, countByStatus, OPEN_STATUSES, operatingCosts, adjustForCount, completedRevenue, doneDay, staleDoneOrders, resnapshotDone, isFifoProduct, stageQuantities, STAGE_KEYS, orderShortages, TRANSIT_STAGES, TRANSIT_BY_ORIGIN, originOf, withTransit, transitHistory, isCombo, comboParts, isPoolPart, poolKey, parsePick, tierPrice, DEFAULT_LABOR, SHIP_FLAT, shipModeOf, stockState, orderPayment, toCollect, isReceived, allocateShipping, findDuplicateOrders, codeFitsPlatform, nextOrderCode, fixedOrderCode, packLinks, alignOrderDate,
 } from './calc.js';
 import { rowsToOrders, listingKey, normalize, mergeShopeeStatus, parseCodes, reviewDelivery } from './shopee.js';
 import { stable, normalizeOrder, getDraft, putDraft, deleteDraft, markDraftClosed, openDraftKeys } from './drafts.js';
@@ -4118,6 +4118,11 @@ async function boot() {
     render();
   }
   store.whenReady().then(async () => {
+    // orders made in an earlier month than the one they were completed in: their order date moves to the 1st of the completion month
+    const misaligned = store.state.orders.filter((o) => alignOrderDate(o) !== o);
+    if (misaligned.length) {
+      try { await store.upsertMany('orders', misaligned, { quiet: true }); toast(`Đã chuyển ngày lên đơn của ${misaligned.length} đơn sang đầu tháng hoàn thành`, 6000); } catch { /* tried again next time the page opens */ }
+    }
     // orders finished before costs were fixed: fix them once, at today's average prices
     const stale = staleDoneOrders(store.state);
     if (stale.length) {
