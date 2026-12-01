@@ -768,3 +768,6 @@ main.wide { max-width: min(1800px, 100%); }
 .range-inputs { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; }
 .range-inputs label, .range-inputs.inline { display: inline-flex; align-items: center; gap: 6px; }
 .range-inputs input[type=date] { padding: 6px 8px; border: 1.5px solid var(--line, #dfe6f2); border-radius: 10px; font: inherit; background: var(--card, #fff); color: inherit; }
+
+/* note column of the imports table */
+.import-note { max-width: 220px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted, #667); }

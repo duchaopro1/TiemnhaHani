@@ -1854,6 +1854,7 @@ function importRow(i, child = false) {
     <td class="num">${money(num(i.qty) ? totalRow / num(i.qty) : 0)}</td>
     <td class="num"><b>${money(totalRow)}</b></td>
     <td>${child ? '' : esc(i.supplier || '')}</td>
+    <td class="small import-note">${child ? '' : esc(i.note || '')}</td>
     <td style="white-space:nowrap">${got ? '' : `<button class="btn ghost sm" data-action="receive-import" data-id="${i.id}">Đã nhận</button> `}<button class="icon-btn" data-action="edit-import" data-id="${i.id}" title="Sửa phiếu">✎</button><button class="icon-btn del" data-action="del-import" data-id="${i.id}" title="Xoá">🗑</button></td>
   </tr>`;
 }
@@ -1877,6 +1878,7 @@ function groupRows(g) {
     <td class="num">${money(qty ? amount / qty : 0)}</td>
     <td class="num"><b>${money(amount)}</b></td>
     <td>${esc(first.supplier || '')}</td>
+    <td class="small import-note">${esc([...new Set(rows.map((i) => (i.note || '').trim()).filter(Boolean))].join(' · '))}</td>
     <td style="white-space:nowrap">${got ? '' : `<button class="btn ghost sm" data-action="receive-group" data-ids="${rows.map((i) => i.id).join(',')}">Đã nhận</button> `}<button class="icon-btn" data-action="edit-group" data-ids="${rows.map((i) => i.id).join(',')}" title="Sửa cả nhóm">✎</button><button class="icon-btn del" data-action="del-import-group" data-ids="${rows.map((i) => i.id).join(',')}" title="Xoá cả nhóm">🗑</button></td>
   </tr>`;
   return head + (open ? rows.map((i) => importRow(i, true)).join('') : '');
@@ -1939,7 +1941,7 @@ function pageImports() {
     </section>` : ''}
     <div class="card table-wrap">
       ${list.length ? `<table>
-        <thead><tr><th>Ngày đặt</th><th>Mặt hàng</th><th>Loại</th><th class="num">SL</th><th class="num">Giá nhập/đv</th><th class="num">Phí ship/khác</th><th class="num">Vốn/đv</th><th class="num">Thành tiền</th><th>Nhà cung cấp</th><th></th></tr></thead>
+        <thead><tr><th>Ngày đặt</th><th>Mặt hàng</th><th>Loại</th><th class="num">SL</th><th class="num">Giá nhập/đv</th><th class="num">Phí ship/khác</th><th class="num">Vốn/đv</th><th class="num">Thành tiền</th><th>Nhà cung cấp</th><th>Ghi chú</th><th></th></tr></thead>
         <tbody>${rowsOf(list).map((g) => g.rows.length === 1 ? importRow(g.rows[0]) : groupRows(g)).join('')}</tbody>
       </table>` : '<div class="empty">Chưa có phiếu nhập nào.</div>'}
     </div>`;
