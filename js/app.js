@@ -9,6 +9,7 @@ import { describeError } from './errors.js';
 import { buildCatalog, onShop, COMBO_LABEL, diffCatalog } from './catalog.js';
 import { parseOrderMessage } from './shoporder.js';
 import { parseChatOrder, safeLink, applyExtras, ORDER_TEMPLATE } from './chatorder.js';
+import { summarizeImports, summaryRows } from './importsummary.js';
 import { exportRange, quickRanges, ordersInRange, buildSheets, toCsv, isoLocal } from './export.js';
 
 /* ================= helpers ================= */
@@ -1884,6 +1885,52 @@ function groupRows(g) {
   return head + (open ? rows.map((i) => importRow(i, true)).join('') : '');
 }
 
+/** What was bought in one month: products by category, packaging tools, shared supplies; with the money of each. */
+function openImportSummary() {
+  const st = { month: thisMonth(), by: 'order' };
+  const pct = (x) => `${(x * 100).toFixed(x && x < 0.1 ? 1 : 0)}%`;
+  const statusCell = (r) => (r.ordered && r.received ? `<span class="chip pay-ok">Nhận ${r.received}</span> <span class="chip warn">Đang về ${r.ordered}</span>` : r.ordered ? '<span class="chip warn">Đang về</span>' : '<span class="chip pay-ok">Đã nhận</span>');
+  const rowHtml = (r) => `<tr><td><b>${esc(r.name)}</b>${r.variants.length ? `<br><span class="small muted">${r.variants.map((v) => `${esc(v.name)} ×${v.qty}`).join(' · ')}</span>` : ''}</td>
+    <td class="num">${r.qty}</td><td class="num">${money(r.unit)}</td><td class="num">${money(r.goods)}</td><td class="num">${money(r.fee)}</td><td class="num"><b>${money(r.amount)}</b></td><td>${statusCell(r)}</td></tr>`;
+  const bodyHtml = () => {
+    const s = summarizeImports({ imports: S.imports, products: S.products, packaging: S.packaging, month: st.month, by: st.by, categoryOrder: categoryList() });
+    if (!s.sections.length) return `<div class="empty">Tháng ${esc(st.month.split('-').reverse().join('/'))} chưa có phiếu nhập nào${st.by === 'received' ? ' đã nhận hàng' : ''}.</div>`;
+    return `<div class="imp-sum-total"><span>Tổng nhập tháng ${esc(st.month.split('-').reverse().join('/'))}</span><b>${money(s.total.amount)}</b>
+        <span class="muted small">${s.total.slips} phiếu · ${s.total.qty} cái · tiền hàng ${money(s.total.goods)} + ship / khác ${money(s.total.fee)}</span></div>
+      ${s.sections.map((sec) => `<div class="imp-sec">
+        <div class="imp-sec-head"><h3>${esc(sec.label)}</h3><span><b>${money(sec.total.amount)}</b> <span class="muted small">${pct(sec.share)} tổng tháng</span></span></div>
+        <div class="table-wrap"><table><thead><tr><th>Tên</th><th class="num">SL</th><th class="num">Vốn / đv</th><th class="num">Tiền hàng</th><th class="num">Ship / khác</th><th class="num">Thành tiền</th><th>Trạng thái</th></tr></thead><tbody>
+        ${sec.groups.map((g) => `${g.label ? `<tr class="imp-cat"><td colspan="5"><b>${esc(g.label)}</b> <span class="muted small">${g.rows.length} sản phẩm</span></td><td class="num"><b>${money(g.total.amount)}</b></td><td></td></tr>` : ''}${g.rows.map(rowHtml).join('')}`).join('')}
+        </tbody></table></div></div>`).join('')}`;
+  };
+  openModal({
+    title: '📊 Tổng hợp nhập hàng theo tháng',
+    wide: true,
+    body: `<div class="imp-sum-bar">
+        <div class="month-nav on"><button class="icon-btn" data-ims-step="-1" aria-label="Tháng trước">‹</button><input type="month" id="ims-month" value="${esc(st.month)}" aria-label="Chọn tháng"><button class="icon-btn" data-ims-step="1" aria-label="Tháng sau">›</button></div>
+        <div class="seg" id="ims-by"><button type="button" data-v="order">Theo ngày đặt hàng</button><button type="button" data-v="received">Theo ngày nhận hàng</button></div>
+      </div><div id="ims-body"></div>`,
+    foot: `<button class="btn ghost" id="ims-csv">⬇ Tải bảng (CSV)</button><button class="btn" data-close2>Đóng</button>`,
+    onMount(m) {
+      const draw = () => {
+        $('#ims-month', m).value = st.month;
+        $$('#ims-by button', m).forEach((b) => b.classList.toggle('on', b.dataset.v === st.by));
+        $('#ims-body', m).innerHTML = bodyHtml();
+      };
+      draw();
+      m.addEventListener('click', (e) => {
+        const step = e.target.closest('[data-ims-step]');
+        if (step) { st.month = shiftMonth(st.month, +step.dataset.imsStep); draw(); }
+        const by = e.target.closest('#ims-by button');
+        if (by) { st.by = by.dataset.v; draw(); }
+      });
+      $('#ims-month', m).addEventListener('change', (e) => { if (e.target.value) { st.month = e.target.value; draw(); } });
+      $('#ims-csv', m).onclick = () => download(`nhap-hang-${st.month}.csv`, toCsv(summaryRows(summarizeImports({ imports: S.imports, products: S.products, packaging: S.packaging, month: st.month, by: st.by, categoryOrder: categoryList() }))), 'text/csv');
+      $('[data-close2]', m).onclick = () => m.close();
+    },
+  });
+}
+
 function pageImports() {
   const f = ui.imports;
   const q = normalize(f.q);
@@ -1908,7 +1955,7 @@ function pageImports() {
   return `
     <div class="page-head">
       <div><h1>Nhập hàng</h1><p>Đặt hàng xong thì ghi phiếu <b>Đang đặt</b>. Khi hàng về, bấm <b>Đã nhận hàng</b> thì mới cộng vào kho. Giá vốn = trung bình có trọng số của hàng đã nhận (đã gồm phí ship nhập).</p></div>
-      <div class="actions"><button class="btn" data-action="new-parcel" title="Một kiện gồm nhiều mặt hàng, chia phí ship chung">📦 Kiện nhiều mặt hàng</button><button class="btn pink" data-action="new-import">＋ Phiếu nhập</button></div>
+      <div class="actions"><button class="btn ghost" data-action="import-summary" title="Xem trong một tháng đã nhập những gì: sản phẩm theo danh mục, dụng cụ, vật tư">📊 Tổng hợp theo tháng</button><button class="btn" data-action="new-parcel" title="Một kiện gồm nhiều mặt hàng, chia phí ship chung">📦 Kiện nhiều mặt hàng</button><button class="btn pink" data-action="new-import">＋ Phiếu nhập</button></div>
     </div>
     <div class="toolbar">
       <input type="search" id="import-q" placeholder="Tìm mặt hàng, nhà cung cấp…" value="${esc(f.q)}">
@@ -3920,6 +3967,7 @@ document.addEventListener('click', async (e) => {
     case 'new-pack': return openPackForm();
     case 'pick-pack-use': return openPackUseDialog(btn.dataset.use);
     case 'new-shared': return openPackForm(undefined, { shared: true });
+    case 'import-summary': return openImportSummary();
     case 'sell-pack': {
       const k = pack(id);
       if (!k || k.linkProduct || k.shared) return;

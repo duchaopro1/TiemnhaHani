@@ -771,3 +771,12 @@ main.wide { max-width: min(1800px, 100%); }
 
 /* note column of the imports table */
 .import-note { max-width: 220px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted, #667); }
+
+/* monthly summary of imports */
+.imp-sum-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.imp-sum-total { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; padding: 12px 16px; border-radius: 14px; background: var(--blue-soft); margin-bottom: 14px; }
+.imp-sum-total b { font-size: 24px; color: var(--blue, #0b6bb5); }
+.imp-sec { margin-bottom: 16px; }
+.imp-sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.imp-sec-head h3 { margin: 0; }
+.imp-cat td { background: var(--bg, #f6f9ff); }
