@@ -763,3 +763,8 @@ main.wide { max-width: min(1800px, 100%); }
 .msg-link input { flex: 1; min-width: 0; }
 .msg-link a[hidden] { display: none; }
 .msg-btn { text-decoration: none; font-size: 15px; }
+
+/* a range of days next to the month buttons */
+.range-inputs { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; }
+.range-inputs label, .range-inputs.inline { display: inline-flex; align-items: center; gap: 6px; }
+.range-inputs input[type=date] { padding: 6px 8px; border: 1.5px solid var(--line, #dfe6f2); border-radius: 10px; font: inherit; background: var(--card, #fff); color: inherit; }

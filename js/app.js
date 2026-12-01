@@ -198,7 +198,7 @@ const TABS = {
 const ui = {
   period: 'month', // 'month' (the month in dashMonth) or 'all'
   dashMonth: isoLocal(new Date()).slice(0, 7),
-  orders: { q: '', platform: '', status: '', month: '', sel: new Set() }, // sel: ticked order ids (bulk status change)
+  orders: { q: '', platform: '', status: '', month: '', from: '', to: '', sel: new Set() }, // sel: ticked order ids (bulk status change)
   imports: { q: '', kind: '', status: '', open: {} },
   products: { q: '' },
   stages: {}, // product id -> its variants are shown
@@ -491,8 +491,32 @@ const shiftMonth = (ym, n) => {
 const viewMonth = (ym) => Object.assign(ui, { period: 'month', dashMonth: ym > thisMonth() ? thisMonth() : ym });
 
 /** [from, to, label] of the dashboard's selected period. */
+/** The buttons above Tổng quan and Doanh thu: this month, a month, a range of days, everything. */
+function periodBar() {
+  const cur = thisMonth();
+  const isMonth = (ym) => ui.period === 'month' && ui.dashMonth === ym;
+  const pickedOther = ui.period === 'month' && !isMonth(cur);
+  return `<div class="actions period-bar">
+        <button class="period-btn ${isMonth(cur) ? 'on' : ''}" data-period="this">Tháng này</button>
+        <div class="month-nav ${pickedOther ? 'on' : ''}" title="Chọn các tháng trước">
+          <button class="icon-btn" data-month-step="-1" title="Tháng trước đó" aria-label="Tháng trước đó">‹</button>
+          <input type="month" id="dash-month" value="${esc(ui.period === 'month' ? ui.dashMonth : '')}" max="${cur}" aria-label="Chọn tháng">
+          <button class="icon-btn" data-month-step="1" title="Tháng sau" aria-label="Tháng sau" ${ui.period === 'month' && ui.dashMonth >= cur ? 'disabled' : ''}>›</button>
+        </div>
+        <button class="period-btn ${ui.period === 'range' ? 'on' : ''}" data-period="range" title="Chọn từ ngày nào đến ngày nào">Khoảng ngày</button>
+        <button class="period-btn ${ui.period === 'all' ? 'on' : ''}" data-period="all">Tất cả</button>
+        ${ui.period === 'range' ? `<div class="range-inputs"><label>Từ <input type="date" id="range-from" value="${esc(ui.rangeFrom || '')}" aria-label="Từ ngày"></label><label>đến <input type="date" id="range-to" value="${esc(ui.rangeTo || '')}" aria-label="Đến ngày"></label></div>` : ''}
+      </div>`;
+}
+
 function periodRange() {
   if (ui.period === 'all') return ['0000', '9999', 'Toàn bộ thời gian'];
+  if (ui.period === 'range') {
+    let from = ui.rangeFrom || '', to = ui.rangeTo || '';
+    if (from && to && from > to) [from, to] = [to, from];
+    const label = from && to ? `Từ ${fmtDate(from)} đến ${fmtDate(to)}` : from ? `Từ ${fmtDate(from)} trở đi` : to ? `Đến hết ${fmtDate(to)}` : 'Chọn khoảng ngày';
+    return [from || '0000', to || '9999', label];
+  }
   const r = exportRange({ mode: 'month', month: ui.dashMonth });
   return [r.from, r.to, r.label];
 }
@@ -519,15 +543,7 @@ function pageRevenue() {
   return `
     <div class="page-head">
       <div><h1>Doanh thu</h1><p>Đang xem: <b>${esc(periodLabel)}</b> · chỉ tính đơn <b>Hoàn thành</b> (đơn Shopee <b>Trả hàng</b> chỉ ghi khoản lỗ phí PiShip), theo <b>ngày hoàn thành</b> (đơn cũ chưa có ngày hoàn thành thì tính theo ngày tạo). Mỗi đơn cho thấy khách trả bao nhiêu, mất những khoản phí nào và lời bao nhiêu.</p></div>
-      <div class="actions period-bar">
-        <button class="period-btn ${isMonth(cur) ? 'on' : ''}" data-period="this">Tháng này</button>
-        <div class="month-nav ${pickedOther ? 'on' : ''}" title="Chọn các tháng trước">
-          <button class="icon-btn" data-month-step="-1" title="Tháng trước đó" aria-label="Tháng trước đó">‹</button>
-          <input type="month" id="dash-month" value="${esc(ui.period === 'month' ? ui.dashMonth : '')}" max="${cur}" aria-label="Chọn tháng">
-          <button class="icon-btn" data-month-step="1" title="Tháng sau" aria-label="Tháng sau" ${ui.period === 'month' && ui.dashMonth >= cur ? 'disabled' : ''}>›</button>
-        </div>
-        <button class="period-btn ${ui.period === 'all' ? 'on' : ''}" data-period="all">Tất cả</button>
-      </div>
+      ${periodBar()}
     </div>
     <div class="grid kpi">
       <div class="card kpi-card"><div class="label">Đơn hoàn thành</div><div class="value">${total.orders}</div></div>
@@ -698,6 +714,8 @@ function pageDashboard() {
   const openNow = [...OPEN_STATUSES].reduce((n, k) => n + byStatus[k], 0);
   const openElsewhere = ui.period === 'all' ? 0 : S.orders.filter((o) => OPEN_STATUSES.has(o.status) && !(o.date >= from && o.date <= to)).length;
   const goMonth = ui.period === 'month' ? ui.dashMonth : '';
+  const goFrom = ui.period === 'range' ? ui.rangeFrom || '' : '';
+  const goTo = ui.period === 'range' ? ui.rangeTo || '' : '';
   const cur = thisMonth();
   const isMonth = (ym) => ui.period === 'month' && ui.dashMonth === ym;
   const pickedOther = ui.period === 'month' && !isMonth(cur);
@@ -705,15 +723,7 @@ function pageDashboard() {
   return `
     <div class="page-head">
       <div><h1>Tổng quan</h1><p>Đang xem: <b>${esc(periodLabel)}</b> · doanh thu & lợi nhuận đã trừ giá vốn, đóng gói, phí sàn, ship shop chịu và chi phí vận hành.</p></div>
-      <div class="actions period-bar">
-        <button class="period-btn ${isMonth(cur) ? 'on' : ''}" data-period="this">Tháng này</button>
-        <div class="month-nav ${pickedOther ? 'on' : ''}" title="Chọn các tháng trước">
-          <button class="icon-btn" data-month-step="-1" title="Tháng trước đó" aria-label="Tháng trước đó">‹</button>
-          <input type="month" id="dash-month" value="${esc(ui.period === 'month' ? ui.dashMonth : '')}" max="${cur}" aria-label="Chọn tháng">
-          <button class="icon-btn" data-month-step="1" title="Tháng sau" aria-label="Tháng sau" ${ui.period === 'month' && ui.dashMonth >= cur ? 'disabled' : ''}>›</button>
-        </div>
-        <button class="period-btn ${ui.period === 'all' ? 'on' : ''}" data-period="all">Tất cả</button>
-      </div>
+      ${periodBar()}
     </div>
     <div class="grid kpi">
       <div class="card kpi-card him"><div class="label">Doanh thu</div><div class="value">${money(agg.revenue)}</div></div>
@@ -730,12 +740,12 @@ function pageDashboard() {
         ? Object.keys(STATUSES).filter((k) => byStatus[k]).map((k) => `<i style="width:${(byStatus[k] / orders.length) * 100}%;background:var(--st-${k}-edge)" title="${esc(STATUSES[k])}: ${byStatus[k]}"></i>`).join('')
         : ''}</div>
       <div class="stcards">
-        <a class="stcard st-total" href="#orders" data-goto-status="" data-goto-month="${esc(goMonth)}" title="Xem tất cả các đơn">
+        <a class="stcard st-total" href="#orders" data-goto-status="" data-goto-month="${esc(goMonth)}" data-goto-from="${esc(goFrom)}" data-goto-to="${esc(goTo)}" title="Xem tất cả các đơn">
           <span class="stcard-label">Tổng đơn hàng</span>
           <b class="stcard-count" id="total-orders">${orders.length}</b>
           <span class="stcard-pct">${openNow} chưa xong</span>
         </a>
-        ${Object.entries(STATUSES).map(([k, label]) => `<a class="stcard st-${k} ${byStatus[k] ? '' : 'zero'}" href="#orders" data-goto-status="${k}" data-goto-month="${esc(goMonth)}" title="Xem các đơn ${esc(label.toLowerCase())}">
+        ${Object.entries(STATUSES).map(([k, label]) => `<a class="stcard st-${k} ${byStatus[k] ? '' : 'zero'}" href="#orders" data-goto-status="${k}" data-goto-month="${esc(goMonth)}" data-goto-from="${esc(goFrom)}" data-goto-to="${esc(goTo)}" title="Xem các đơn ${esc(label.toLowerCase())}">
           <span class="stcard-label">${esc(label)}</span>
           <b class="stcard-count">${byStatus[k]}</b>
           <span class="stcard-pct">${orders.length ? Math.round((byStatus[k] / orders.length) * 100) : 0}%</span>
@@ -785,7 +795,8 @@ function filteredOrders() {
   const f = ui.orders;
   const q = normalize(f.q);
   return S.orders
-    .filter((o) => (!f.platform || o.platform === f.platform) && (!f.status || o.status === f.status) && (!f.month || (o.date || '').startsWith(f.month)))
+    .filter((o) => (!f.platform || o.platform === f.platform) && (!f.status || o.status === f.status)
+      && (f.from || f.to ? (!f.from || (o.date || '') >= f.from) && (!f.to || (o.date || '') <= f.to) : (!f.month || (o.date || '').startsWith(f.month))))
     .filter((o) => !q || normalize([o.code, o.customer, o.customerNote, o.note, o.tracking, ...(o.items || []).map((l) => itemLabel(l.productId, l.variantId, l.productName))].join(' ')).includes(q))
     .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt || 0) - (a.updatedAt || 0));
 }
@@ -852,7 +863,8 @@ function pageOrders() {
       <input type="search" id="order-q" placeholder="Tìm mã đơn, khách, sản phẩm…" value="${esc(f.q)}">
       <select id="order-platform"><option value="">Mọi nền tảng</option>${Object.entries(PLATFORMS).map(([k, v]) => `<option value="${k}" ${f.platform === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
       <select id="order-status" class="st-select ${f.status ? 'st-' + f.status : ''}"><option value="">Mọi trạng thái</option>${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
-      <input type="month" id="order-month" value="${esc(f.month)}">
+      <input type="month" id="order-month" value="${esc(f.month)}" title="Xem một tháng" aria-label="Tháng">
+      <label class="range-inputs inline" title="Hoặc xem từ ngày nào đến ngày nào"><span>Từ</span><input type="date" id="order-from" value="${esc(f.from || '')}" aria-label="Từ ngày"><span>đến</span><input type="date" id="order-to" value="${esc(f.to || '')}" aria-label="Đến ngày"></label>
       <span class="muted small" style="margin-left:auto">${list.length} đơn · DT ${money(agg.revenue)} · Lãi <b class="${signCls(agg.profit)}">${money(agg.profit)}</b></span>
     </div>
     <div id="bulk-bar" class="bulk-bar" role="region" aria-label="Đổi trạng thái nhiều đơn" ${selectedOrders(list).length ? '' : 'hidden'}>${bulkBarHtml(list)}</div>
@@ -3840,7 +3852,13 @@ document.addEventListener('click', async (e) => {
   if (period) {
     const k = period.dataset.period;
     if (k === 'this') viewMonth(thisMonth());
-    else ui.period = 'all';
+    else if (k === 'range') {
+      if (ui.period !== 'range') { // start from the month on screen (or this month): first day to today / last day
+        const ym = ui.period === 'month' ? ui.dashMonth : thisMonth();
+        const last = exportRange({ mode: 'month', month: ym }).to;
+        Object.assign(ui, { period: 'range', rangeFrom: `${ym}-01`, rangeTo: last > today() ? today() : last });
+      }
+    } else ui.period = 'all';
     render();
     return;
   }
@@ -3856,7 +3874,7 @@ document.addEventListener('click', async (e) => {
   const kind = e.target.closest('[data-import-kind]');
   if (kind) { ui.imports.kind = kind.dataset.importKind; render(); return; }
   const goto = e.target.closest('[data-goto-status]');
-  if (goto) Object.assign(ui.orders, { status: goto.dataset.gotoStatus, month: goto.dataset.gotoMonth || '', platform: '', q: '' });
+  if (goto) Object.assign(ui.orders, { status: goto.dataset.gotoStatus, month: goto.dataset.gotoMonth || '', from: goto.dataset.gotoFrom || '', to: goto.dataset.gotoTo || '', platform: '', q: '' });
 
   const btn = e.target.closest('[data-action]');
   if (!btn) return;
@@ -3993,7 +4011,9 @@ document.addEventListener('change', async (e) => {
   }
   if (t.id === 'order-platform') { ui.orders.platform = t.value; render(); }
   if (t.id === 'order-status') { ui.orders.status = t.value; render(); }
-  if (t.id === 'order-month') { ui.orders.month = t.value; render(); }
+  if (t.id === 'order-month') { Object.assign(ui.orders, { month: t.value, from: '', to: '' }); render(); }
+  if (t.id === 'order-from' || t.id === 'order-to') { ui.orders[t.id === 'order-from' ? 'from' : 'to'] = t.value; if (t.value) ui.orders.month = ''; render(); }
+  if (t.id === 'range-from' || t.id === 'range-to') { ui[t.id === 'range-from' ? 'rangeFrom' : 'rangeTo'] = t.value; render(); }
   if (t.id === 'dash-month' && t.value) { viewMonth(t.value); render(); }
   if (t.id === 'ws-auto') { await patchSettings({ shopAuto: t.checked }); if (t.checked) scheduleShopSync(); }
   if (t.id === 'ws-name') await patchSettings({ shopName: t.value.trim() });
