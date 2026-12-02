@@ -368,16 +368,11 @@ function showShortDialog() {
   d.showModal();
 }
 
-/** Announce shortages that are new since the last time; waits while another dialog is open. */
-function checkShortages() {
-  if (!shortReady) return;
-  const now = new Set(shortages.short.flatMap((x) => x.lines.map((l) => `${x.order.id}|${l.productId}|${l.variantId}|${(l.pool || []).join(',')}|${l.short}`)));
-  shownShort = new Set([...shownShort].filter((k) => now.has(k))); // one that cleared and comes back is news again
-  const fresh = [...now].filter((k) => !shownShort.has(k));
-  if (!fresh.length || document.querySelector('dialog[open]')) return;
-  fresh.forEach((k) => shownShort.add(k));
-  showShortDialog();
-}
+/**
+ * Shortages are no longer announced by a pop-up when the page opens or an order is saved (the shop asked for that).
+ * They stay visible: the "Thiếu hàng" tag on the order and the ⚠ button in the header, which opens showShortDialog().
+ */
+function checkShortages() {}
 
 /* ================= save status ================= */
 let syncTimer = null;
