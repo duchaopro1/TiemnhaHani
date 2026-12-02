@@ -1890,6 +1890,12 @@ function openImportSummary() {
   const st = { month: thisMonth(), by: 'order' };
   const pct = (x) => `${(x * 100).toFixed(x && x < 0.1 ? 1 : 0)}%`;
   const statusCell = (r) => (r.ordered && r.received ? `<span class="chip pay-ok">Nhận ${r.received}</span> <span class="chip warn">Đang về ${r.ordered}</span>` : r.ordered ? '<span class="chip warn">Đang về</span>' : '<span class="chip pay-ok">Đã nhận</span>');
+  // each category gets its own colour (its place in the shop's category list, so it stays the same); no category = grey
+  const catTone = (label) => {
+    const i = categoryList().indexOf(label);
+    if (i >= 0) return TILE_TONES[i % TILE_TONES.length];
+    return label === 'Chưa có danh mục' ? 'none' : toneOf({ name: label });
+  };
   const rowHtml = (r) => `<tr><td><b>${esc(r.name)}</b>${r.variants.length ? `<br><span class="small muted">${r.variants.map((v) => `${esc(v.name)} ×${v.qty}`).join(' · ')}</span>` : ''}</td>
     <td class="num">${r.qty}</td><td class="num">${money(r.unit)}</td><td class="num">${money(r.goods)}</td><td class="num">${money(r.fee)}</td><td class="num"><b>${money(r.amount)}</b></td><td>${statusCell(r)}</td></tr>`;
   const bodyHtml = () => {
@@ -1897,10 +1903,10 @@ function openImportSummary() {
     if (!s.sections.length) return `<div class="empty">Tháng ${esc(st.month.split('-').reverse().join('/'))} chưa có phiếu nhập nào${st.by === 'received' ? ' đã nhận hàng' : ''}.</div>`;
     return `<div class="imp-sum-total"><span>Tổng nhập tháng ${esc(st.month.split('-').reverse().join('/'))}</span><b>${money(s.total.amount)}</b>
         <span class="muted small">${s.total.slips} phiếu · ${s.total.qty} cái · tiền hàng ${money(s.total.goods)} + ship / khác ${money(s.total.fee)}</span></div>
-      ${s.sections.map((sec) => `<div class="imp-sec">
+      ${s.sections.map((sec) => `<div class="imp-sec imp-sec-${sec.key}">
         <div class="imp-sec-head"><h3>${esc(sec.label)}</h3><span><b>${money(sec.total.amount)}</b> <span class="muted small">${pct(sec.share)} tổng tháng</span></span></div>
         <div class="table-wrap"><table><thead><tr><th>Tên</th><th class="num">SL</th><th class="num">Vốn / đv</th><th class="num">Tiền hàng</th><th class="num">Ship / khác</th><th class="num">Thành tiền</th><th>Trạng thái</th></tr></thead><tbody>
-        ${sec.groups.map((g) => `${g.label ? `<tr class="imp-cat"><td colspan="5"><b>${esc(g.label)}</b> <span class="muted small">${g.rows.length} sản phẩm</span></td><td class="num"><b>${money(g.total.amount)}</b></td><td></td></tr>` : ''}${g.rows.map(rowHtml).join('')}`).join('')}
+        ${sec.groups.map((g) => `${g.label ? `<tr class="imp-cat imp-tone-${catTone(g.label)}"><td colspan="5"><span class="imp-cat-name">${esc(g.label)}</span> <span class="imp-cat-count">${g.rows.length} sản phẩm</span></td><td class="num"><b>${money(g.total.amount)}</b></td><td></td></tr>` : ''}${g.rows.map(rowHtml).join('')}`).join('')}
         </tbody></table></div></div>`).join('')}`;
   };
   openModal({

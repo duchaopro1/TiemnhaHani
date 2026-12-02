@@ -779,4 +779,16 @@ main.wide { max-width: min(1800px, 100%); }
 .imp-sec { margin-bottom: 16px; }
 .imp-sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
 .imp-sec-head h3 { margin: 0; }
-.imp-cat td { background: var(--bg, #f6f9ff); }
+/* category header rows: one tone per category so they stand out from the products under them */
+.imp-cat td { background: var(--tone-bg, #e9edf3); color: var(--tone-ink, #4a5568); border-top: 2px solid var(--tone-edge, #cfd6e0); padding-top: 9px; padding-bottom: 9px; }
+.imp-cat td:first-child { border-left: 6px solid var(--tone-ink, #4a5568); }
+.imp-cat-name { font-family: var(--font-title); font-weight: 800; font-size: 16px; letter-spacing: .2px; }
+.imp-cat-count { margin-left: 8px; font-size: 12px; font-weight: 600; opacity: .8; }
+.imp-tone-her { --tone-bg: var(--her-2); --tone-ink: var(--her-ink); --tone-edge: var(--her-3); }
+.imp-tone-him { --tone-bg: var(--him-2); --tone-ink: var(--him-ink); --tone-edge: var(--him-3); }
+.imp-tone-friend { --tone-bg: var(--friend-2); --tone-ink: var(--friend-ink); --tone-edge: var(--friend); }
+.imp-tone-backup { --tone-bg: var(--backup-2); --tone-ink: var(--backup-ink); --tone-edge: var(--backup); }
+.imp-sec-head { padding: 8px 12px; border-radius: 10px; border-left: 6px solid var(--sec, var(--blue)); background: color-mix(in srgb, var(--sec, var(--blue)) 10%, white); }
+.imp-sec-product { --sec: var(--blue); }
+.imp-sec-tool { --sec: var(--backup-ink); }
+.imp-sec-shared { --sec: var(--friend-ink); }
